@@ -8,14 +8,16 @@ set(CMAKE_DEPENDS_LANGUAGES
 
 # The set of dependency files which are needed:
 set(CMAKE_DEPENDS_DEPENDENCY_FILES
-  "/home/ubuntu/RoboMaster/sp_vision_25/tests/legacy_pitch_test.cpp" "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o" "gcc" "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o.d"
+  "/home/ant/Documents/RoboMaster/test/sp_vision_25/tests/legacy_pitch_test.cpp" "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o" "gcc" "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o.d"
+  "" "legacy_pitch_test" "gcc" "CMakeFiles/legacy_pitch_test.dir/link.d"
   )
 
-# Targets to which this target links.
-set(CMAKE_TARGET_LINKED_INFO_FILES
-  "/home/ubuntu/RoboMaster/sp_vision_25/build/io/CMakeFiles/io.dir/DependInfo.cmake"
-  "/home/ubuntu/RoboMaster/sp_vision_25/build/io/serial/CMakeFiles/serial.dir/DependInfo.cmake"
-  "/home/ubuntu/RoboMaster/sp_vision_25/build/tasks/auto_aim/planner/tinympc/CMakeFiles/tinympcstatic.dir/DependInfo.cmake"
+# Targets to which this target links which contain Fortran sources.
+set(CMAKE_Fortran_TARGET_LINKED_INFO_FILES
+  )
+
+# Targets to which this target links which contain Fortran sources.
+set(CMAKE_Fortran_TARGET_FORWARD_LINKED_INFO_FILES
   )
 
 # Fortran module output directory.

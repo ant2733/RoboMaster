@@ -90,7 +90,7 @@ void load(
     if (!success) continue;
 
     // 计算所需的数据
-    cv::Mat t_gimbal2world = (cv::Mat_<double>(3, 1) << 0, 0, 0);
+    cv::Mat t_gimbal2world = cv::Mat::zeros(3, 1, CV_64F);
     cv::Mat R_gimbal2world_cv;
     cv::eigen2cv(R_gimbal2world, R_gimbal2world_cv);
     cv::Mat rvec, tvec;

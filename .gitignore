@@ -1,6 +1,8 @@
 .vscode/
 .github/
+.cache/
 build/
+build_arch/
 Camera/
 logs/
 assets/img_with_q/

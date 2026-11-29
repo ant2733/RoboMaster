@@ -1,4 +1,5 @@
 file(REMOVE_RECURSE
+  "CMakeFiles/legacy_pitch_test.dir/link.d"
   "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o"
   "CMakeFiles/legacy_pitch_test.dir/tests/legacy_pitch_test.cpp.o.d"
   "legacy_pitch_test"

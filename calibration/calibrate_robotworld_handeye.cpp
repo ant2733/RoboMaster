@@ -96,7 +96,7 @@ void load(
 
     // 计算所需的数据
     Eigen::Matrix3d R_world2gimbal = R_gimbal2world.transpose();
-    cv::Mat t_world2gimbal = (cv::Mat_<double>(3, 1) << 0, 0, 0);
+    cv::Mat t_world2gimbal = cv::Mat::zeros(3, 1, CV_64F);
     cv::Mat R_world2gimbal_cv;
     cv::eigen2cv(R_world2gimbal, R_world2gimbal_cv);
     cv::Mat rvec, tvec;
