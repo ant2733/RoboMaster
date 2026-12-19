@@ -36,6 +36,15 @@ public:
     not_empty_condition_.notify_all();
   }
 
+  bool try_pop(T & value)
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (queue_.empty()) return false;
+    value = queue_.front();
+    queue_.pop();
+    return true;
+  }
+
   void pop(T & value)
   {
     std::unique_lock<std::mutex> lock(mutex_);

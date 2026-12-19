@@ -106,6 +106,9 @@ add_executable(learning
     learning/learning.cpp
 )
 
+add_executable(dual_camera_test EXCLUDE_FROM_ALL tests/dual_camera_test.cpp)
+target_link_libraries(dual_camera_test PRIVATE io tools auto_aim fmt::fmt yaml-cpp::yaml-cpp ${OpenCV_LIBS})
+
 target_link_libraries(learning PRIVATE
     io
     tools

@@ -21,6 +21,7 @@ public:
   HikRobot(double exposure_ms, double gain, const std::string & vid_pid, const std::string & serial_number);
   ~HikRobot() override;
   void read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp) override;
+  bool try_read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp) override;
 
 private:
   struct CameraData
@@ -38,11 +39,13 @@ private:
   std::string serial_number_;
   inline static std::mutex enum_mutex_;
 
-  void * handle_;
+  void * handle_ = nullptr;
+  bool opened_ = false;
+  bool grabbing_ = false;
   std::thread capture_thread_;
   std::atomic<bool> capturing_;
   std::atomic<bool> capture_quit_;
-  tools::ThreadSafeQueue<CameraData> queue_;
+  tools::ThreadSafeQueue<CameraData, true> queue_;
 
   int vid_, pid_;
 

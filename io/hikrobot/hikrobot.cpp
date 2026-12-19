@@ -49,6 +49,15 @@ HikRobot::~HikRobot()
   tools::logger()->info("HikRobot destructed.");
 }
 
+bool HikRobot::try_read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp)
+{
+  CameraData data;
+  if (!queue_.try_pop(data)) return false;
+  img = data.img;
+  timestamp = data.timestamp;
+  return true;
+}
+
 void HikRobot::read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp)
 {
   CameraData data;
@@ -114,14 +123,14 @@ void HikRobot::capture_start()
       handle_ = nullptr;
       return;
     }
-  }
 
-  // =============临界区结束===================
-
-  ret = MV_CC_OpenDevice(handle_);
-  if (ret != MV_OK) {
-    tools::logger()->warn("MV_CC_OpenDevice failed: {:#x}", ret);
-    return;
+    // Keep the next device enumeration from racing the first SDK open.
+    ret = MV_CC_OpenDevice(handle_);
+    if (ret != MV_OK) {
+      tools::logger()->warn("MV_CC_OpenDevice [{}] failed: {:#x}", serial_number_, ret);
+      return;
+    }
+    opened_ = true;
   }
 
   MV_CC_SetBoolValue(handle_, "AcquisitionFrameRateEnable", true);
@@ -142,6 +151,7 @@ void HikRobot::capture_start()
     return;
   }
 
+  grabbing_ = true;
   capture_thread_ = std::thread{[this] {
     tools::logger()->info("HikRobot's capture thread started.");
 
@@ -207,25 +217,17 @@ void HikRobot::capture_stop()
   capture_quit_ = true;
   if (capture_thread_.joinable()) capture_thread_.join();
 
-  unsigned int ret;
+  queue_.clear();
+  if (!handle_) return;
 
-  ret = MV_CC_StopGrabbing(handle_);
-  if (ret != MV_OK) {
-    tools::logger()->warn("MV_CC_StopGrabbing failed: {:#x}", ret);
-    return;
-  }
-
-  ret = MV_CC_CloseDevice(handle_);
-  if (ret != MV_OK) {
-    tools::logger()->warn("MV_CC_CloseDevice failed: {:#x}", ret);
-    return;
-  }
-
-  ret = MV_CC_DestroyHandle(handle_);
-  if (ret != MV_OK) {
-    tools::logger()->warn("MV_CC_DestroyHandle failed: {:#x}", ret);
-    return;
-  }
+  auto check = [this](const char * op, unsigned int ret) {
+    if (ret != MV_OK) tools::logger()->warn("{} [{}] failed: {:#x}", op, serial_number_, ret);
+  };
+  if (grabbing_) check("MV_CC_StopGrabbing", MV_CC_StopGrabbing(handle_));
+  if (opened_) check("MV_CC_CloseDevice", MV_CC_CloseDevice(handle_));
+  check("MV_CC_DestroyHandle", MV_CC_DestroyHandle(handle_));
+  handle_ = nullptr;
+  opened_ = grabbing_ = false;
 }
 
 void HikRobot::set_float_value(const std::string & name, double value)

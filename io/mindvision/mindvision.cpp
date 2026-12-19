@@ -50,6 +50,15 @@ MindVision::~MindVision()
   tools::logger()->info("Mindvision destructed.");
 }
 
+bool MindVision::try_read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp)
+{
+  CameraData data;
+  if (!queue_.try_pop(data)) return false;
+  img = data.img;
+  timestamp = data.timestamp;
+  return true;
+}
+
 void MindVision::read(cv::Mat & img, std::chrono::steady_clock::time_point & timestamp)
 {
   CameraData data;

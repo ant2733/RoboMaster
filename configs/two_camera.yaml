@@ -1,13 +1,39 @@
-camera_left:
+# Camera roles are bound to serial numbers, independent of USB port order.
+camera_left:  # 6 mm wide
   camera_name: "hikrobot"
   exposure_ms: 50
   gain: 12.0
   vid_pid: "2bdf:0001"
   serial_number: "DB3093169"
 
-camera_right:
+camera_right:  # 16 mm tele
   camera_name: "hikrobot"
   exposure_ms: 50
   gain: 12.0
   vid_pid: "2bdf:0001"
   serial_number: "DB3093278"
+
+# Wide -> tele on the first valid plate. Only fresh tele frames count as misses.
+target_color: any  # any (red or blue), red, blue
+lost_frames: 5
+camera_timeout_ms: 500
+retry_delay_ms: 500
+
+yolo_name: yolo11
+yolo11_model_path: assets/yolo11.xml
+device: CPU
+min_confidence: 0.8
+use_roi: false
+roi: {x: 0, y: 0, width: -1, height: -1}
+
+# Required by the shared detector constructed by YOLO11.
+classify_model: assets/tiny_resnet.onnx
+threshold: 150
+max_angle_error: 45
+min_lightbar_ratio: 1.5
+max_lightbar_ratio: 20
+min_lightbar_length: 8
+min_armor_ratio: 1
+max_armor_ratio: 5
+max_side_ratio: 1.5
+max_rectangular_error: 25
