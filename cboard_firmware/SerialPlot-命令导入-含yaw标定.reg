@@ -1,0 +1,169 @@
+Windows Registry Editor Version 5.00
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command]
+"size"=dword:00000021
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\1]
+"name"="Set speed (rad/s)"
+"type"="ascii"
+"data"="gb_target=20#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\2]
+"name"="Zero speed"
+"type"="ascii"
+"data"="gb_target=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\3]
+"name"="Kp"
+"type"="ascii"
+"data"="gb_po=3#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\4]
+"name"="Ki"
+"type"="ascii"
+"data"="gb_io=1.5#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\5]
+"name"="Kd"
+"type"="ascii"
+"data"="gb_do=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\6]
+"name"="Left ON"
+"type"="ascii"
+"data"="gb_left=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\7]
+"name"="Left OFF"
+"type"="ascii"
+"data"="gb_left=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\8]
+"name"="Right ON"
+"type"="ascii"
+"data"="gb_right=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\9]
+"name"="Right OFF"
+"type"="ascii"
+"data"="gb_right=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\10]
+"name"="Both ON"
+"type"="ascii"
+"data"="gb_direct=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\11]
+"name"="Both OFF"
+"type"="ascii"
+"data"="gb_direct=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\12]
+"name"="Wheels enable"
+"type"="ascii"
+"data"="gb_en=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\13]
+"name"="Wheels stop"
+"type"="ascii"
+"data"="gb_en=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\14]
+"name"="Wheels 6000rpm"
+"type"="ascii"
+"data"="gb_rpm=6000#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\15]
+"name"="Left 6000rpm"
+"type"="ascii"
+"data"="gb_rpml=6000#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\16]
+"name"="Right 6000rpm"
+"type"="ascii"
+"data"="gb_rpmr=6000#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\17]
+"name"="Wheel Kp 3"
+"type"="ascii"
+"data"="gb_kp=3#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\18]
+"name"="Wheel Ki 50"
+"type"="ascii"
+"data"="gb_ki=50#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\19]
+"name"="Wheel reset"
+"type"="ascii"
+"data"="gb_rst=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\20]
+"name"="SHOOT ON"
+"type"="ascii"
+"data"="gb_shoot=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\21]
+"name"="SHOOT OFF"
+"type"="ascii"
+"data"="gb_shoot=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\22]
+"name"="Feed 4 rad/s"
+"type"="ascii"
+"data"="gb_feed=4#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\23]
+"name"="YAW plot frame"
+"type"="ascii"
+"data"="plot=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\24]
+"name"="YAW free ON"
+"type"="ascii"
+"data"="yfree=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\25]
+"name"="YAW ZERO"
+"type"="ascii"
+"data"="yzero=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\26]
+"name"="YAW +30"
+"type"="ascii"
+"data"="ypos=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\27]
+"name"="YAW -30"
+"type"="ascii"
+"data"="yneg=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\28]
+"name"="YAW SAVE"
+"type"="ascii"
+"data"="ysave=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\29]
+"name"="YAW free OFF"
+"type"="ascii"
+"data"="yfree=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\30]
+"name"="YAW rehome"
+"type"="ascii"
+"data"="yhome=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\31]
+"name"="YAW clear"
+"type"="ascii"
+"data"="yclear=1#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\32]
+"name"="PLOT only (tune)"
+"type"="ascii"
+"data"="vmode=0#"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Commands\command\33]
+"name"="VISION frames"
+"type"="ascii"
+"data"="vmode=1#"

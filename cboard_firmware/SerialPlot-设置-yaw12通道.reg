@@ -1,0 +1,68 @@
+Windows Registry Editor Version 5.00
+
+; SerialPlot 配置：yaw 云台 12 通道（0xAB 帧，48 字节 float 小端）
+; 第 3 通道 Angle measured (deg) = 云台相对机械零点的角度
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\DataFormat]
+"format"="custom"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\DataFormat_CustomFrame]
+"numOfChannels"=dword:0000000c
+"numberFormat"="float"
+"endianness"="little"
+"frameStart"="AB"
+"fixedSize"="true"
+"frameSize"=dword:00000030
+"checksum"="false"
+"debugMode"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel]
+"size"=dword:0000000c
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\1]
+"name"="Speed measured (deg/s)"
+"visible"="true"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\2]
+"name"="Speed target (deg/s)"
+"visible"="true"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\3]
+"name"="Angle measured (deg)"
+"visible"="true"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\4]
+"name"="Angle target (deg)"
+"visible"="true"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\5]
+"name"="CAN output"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\6]
+"name"="Mode"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\7]
+"name"="Speed Kp"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\8]
+"name"="Speed Ki"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\9]
+"name"="Speed Kd"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\10]
+"name"="Angle Kp"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\11]
+"name"="Angle Ki"
+"visible"="false"
+
+[HKEY_CURRENT_USER\Software\serialplot\serialplot\Channels\channel\12]
+"name"="Angle Kd"
+"visible"="false"

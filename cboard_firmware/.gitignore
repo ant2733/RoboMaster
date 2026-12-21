@@ -1,0 +1,13 @@
+build_gcc/
+Objects/
+Listings/
+DebugConfig/
+*.uvguix.*
+keil-build.log
+*.o
+*.d
+*.elf
+*.bin
+*.hex
+*.map
+*.axf

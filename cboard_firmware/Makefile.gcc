@@ -1,0 +1,215 @@
+TARGET = cboard_firmware
+BUILD_DIR = build_gcc
+CC = arm-none-eabi-gcc
+AS = arm-none-eabi-gcc -x assembler-with-cpp
+CP = arm-none-eabi-objcopy
+SZ = arm-none-eabi-size
+
+MCU = -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+C_DEFS = -DUSE_HAL_DRIVER -DSTM32F407xx -DARM_MATH_CM4 -DUSER_VECT_TAB_ADDRESS
+C_INCLUDES = \
+  -IInc \
+  -IDrivers/STM32F4xx_HAL_Driver/Inc \
+  -IDrivers/STM32F4xx_HAL_Driver/Inc/Legacy \
+  -IDrivers/CMSIS/Include \
+  -IDrivers/CMSIS/Device/ST/STM32F4xx/Include \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/include \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS \
+  -IMiddlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F \
+  -IMiddlewares/ST/STM32_USB_Device_Library/Core/Inc \
+  -IMiddlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc \
+  -IMiddlewares/Third_Party/SEGGER/RTT \
+  -Ibsp \
+  -Ibsp/adc \
+  -Ibsp/can \
+  -Ibsp/dwt \
+  -Ibsp/flash \
+  -Ibsp/gpio \
+  -Ibsp/iic \
+  -Ibsp/log \
+  -Ibsp/pwm \
+  -Ibsp/spi \
+  -Ibsp/usart \
+  -Ibsp/usb \
+  -IMiddlewares/Third_Party/SEGGER/Config \
+  -Imodules \
+  -IMiddlewares/ST/ARM/DSP/Include \
+  -Imodules/alarm \
+  -Imodules/algorithm \
+  -Imodules/bluetooth \
+  -Imodules/BMI088 \
+  -Imodules/can_comm \
+  -Imodules/daemon \
+  -Imodules/imu \
+  -Imodules/ist8310 \
+  -Imodules/message_center \
+  -Imodules/motor/DJImotor \
+  -Imodules/motor/DMmotor \
+  -Imodules/motor/HTmotor \
+  -Imodules/motor/LKmotor \
+  -Imodules/motor \
+  -Imodules/motor/servo_motor \
+  -Imodules/motor/step_motor \
+  -Imodules/oled \
+  -Imodules/remote \
+  -Imodules/standard_cmd \
+  -Imodules/super_cap \
+  -Imodules/TFminiPlus \
+  -Imodules/unicomm \
+  -Imodules/referee \
+  -Iapplication \
+  -I.cmsis/include
+
+CFLAGS = $(MCU) $(C_DEFS) $(C_INCLUDES) -O2 -fno-strict-aliasing -Wall -fdata-sections -ffunction-sections -std=gnu11
+ASFLAGS = $(MCU) -Wall -fdata-sections -ffunction-sections
+LDSCRIPT = MDK-ARM/STM32F407IGHx_FLASH.ld
+LIBS = Middlewares/ST/ARM/DSP/Lib/libarm_cortexM4lf_math.a -lc -lm -lnosys
+LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
+
+C_SOURCES = \
+  Src/adc.c \
+  Src/can.c \
+  Src/crc.c \
+  Src/dac.c \
+  Src/dma.c \
+  Src/freertos.c \
+  Src/gpio.c \
+  Src/i2c.c \
+  Src/main.c \
+  Src/rng.c \
+  Src/rtc.c \
+  Src/spi.c \
+  Src/stm32f4xx_hal_msp.c \
+  Src/stm32f4xx_hal_timebase_tim.c \
+  Src/stm32f4xx_it.c \
+  Src/system_stm32f4xx.c \
+  Src/tim.c \
+  Src/usart.c \
+  Src/usb_device.c \
+  Src/usbd_cdc_if.c \
+  Src/usbd_conf.c \
+  Src/usbd_desc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_adc_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_adc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_can.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_cortex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_crc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dac_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dac.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_dma.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_exti.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash_ramfunc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_flash.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_gpio.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_i2c.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pcd_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pcd.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pwr_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_pwr.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rcc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rng.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rtc_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_rtc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_spi.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim_ex.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_tim.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal_uart.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_hal.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_adc.c \
+  Drivers/STM32F4xx_HAL_Driver/Src/stm32f4xx_ll_usb.c \
+  Middlewares/Third_Party/FreeRTOS/Source/croutine.c \
+  Middlewares/Third_Party/FreeRTOS/Source/event_groups.c \
+  Middlewares/Third_Party/FreeRTOS/Source/list.c \
+  Middlewares/Third_Party/FreeRTOS/Source/queue.c \
+  Middlewares/Third_Party/FreeRTOS/Source/stream_buffer.c \
+  Middlewares/Third_Party/FreeRTOS/Source/tasks.c \
+  Middlewares/Third_Party/FreeRTOS/Source/timers.c \
+  Middlewares/Third_Party/FreeRTOS/Source/CMSIS_RTOS/cmsis_os.c \
+  Middlewares/Third_Party/FreeRTOS/Source/portable/GCC/ARM_CM4F/port.c \
+  Middlewares/Third_Party/FreeRTOS/Source/portable/MemMang/heap_4.c \
+  Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/usbd_cdc.c \
+  Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_core.c \
+  Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_ctlreq.c \
+  Middlewares/ST/STM32_USB_Device_Library/Core/Src/usbd_ioreq.c \
+  bsp/adc/bsp_adc.c \
+  bsp/bsp_tools.c \
+  bsp/can/bsp_can.c \
+  bsp/dwt/bsp_dwt.c \
+  bsp/flash/bsp_flash.c \
+  bsp/gpio/bsp_gpio.c \
+  bsp/iic/bsp_iic.c \
+  bsp/log/bsp_log.c \
+  bsp/pwm/bsp_pwm.c \
+  bsp/spi/bsp_spi.c \
+  bsp/usart/bsp_usart.c \
+  bsp/usb/bsp_usb.c \
+  Middlewares/Third_Party/SEGGER/RTT/SEGGER_RTT_printf.c \
+  Middlewares/Third_Party/SEGGER/RTT/SEGGER_RTT.c \
+  modules/alarm/buzzer.c \
+  modules/algorithm/controller.c \
+  modules/algorithm/crc16.c \
+  modules/algorithm/crc8.c \
+  modules/algorithm/kalman_filter.c \
+  modules/algorithm/QuaternionEKF.c \
+  modules/algorithm/user_lib.c \
+  modules/bluetooth/HC05.c \
+  modules/BMI088/bmi088.c \
+  modules/can_comm/can_comm.c \
+  modules/daemon/daemon.c \
+  modules/imu/BMI088driver.c \
+  modules/imu/BMI088Middleware.c \
+  modules/ist8310/ist8310.c \
+  modules/message_center/message_center.c \
+  modules/motor/DJImotor/dji_motor.c \
+  modules/motor/DMmotor/dmmotor.c \
+  modules/motor/HTmotor/HT04.c \
+  modules/motor/LKmotor/LK9025.c \
+  modules/motor/motor_task.c \
+  modules/motor/power_control.c \
+  modules/motor/servo_motor/servo_motor.c \
+  modules/motor/step_motor/step_motor.c \
+  modules/oled/oled.c \
+  modules/remote/remote_control.c \
+  modules/standard_cmd/std_cmd.c \
+  modules/super_cap/super_cap.c \
+  modules/TFminiPlus/tfminiplus.c \
+  modules/unicomm/unicomm.c \
+  modules/imu/ins_task.c \
+  modules/referee/crc_ref.c \
+  modules/referee/rm_referee.c \
+  application/robot.c \
+  application/gimbal/gimbal.c \
+  application/gimbal/gimbal_b.c \
+  application/gm6020_serialplot.c
+
+ASM_SOURCES = MDK-ARM/startup_stm32f407xx_gcc.S
+
+OBJECTS = $(addprefix $(BUILD_DIR)/obj/,$(C_SOURCES:.c=.o)) $(BUILD_DIR)/obj/startup_stm32f407xx_gcc.o
+
+all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).bin $(BUILD_DIR)/$(TARGET).hex
+
+$(BUILD_DIR)/obj/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) -c $(CFLAGS) $< -o $@
+
+$(BUILD_DIR)/obj/startup_stm32f407xx_gcc.o: $(ASM_SOURCES)
+	@mkdir -p $(dir $@)
+	$(AS) -c $(ASFLAGS) $< -o $@
+
+$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS)
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(OBJECTS) $(LDFLAGS) -Wl,--start-group $(LIBS) -Wl,--end-group -o $@
+	$(SZ) $@
+
+$(BUILD_DIR)/$(TARGET).bin: $(BUILD_DIR)/$(TARGET).elf
+	$(CP) -O binary -S $< $@
+
+$(BUILD_DIR)/$(TARGET).hex: $(BUILD_DIR)/$(TARGET).elf
+	$(CP) -O ihex $< $@
+
+clean:
+	rm -rf $(BUILD_DIR)
