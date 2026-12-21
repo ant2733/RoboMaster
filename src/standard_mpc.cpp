@@ -1,5 +1,8 @@
 #include <atomic>
 #include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <memory>
 #include <opencv2/opencv.hpp>
 #include <thread>
 
@@ -22,10 +25,11 @@
 #include "tools/math_tools.hpp"
 #include "tools/plotter.hpp"
 #include "tools/recorder.hpp"
+#include "tools/yaml.hpp"
 
 const std::string keys =
-  "{help h usage ? | | 输出命令行参数说明}"
-  "{@config-path   | | yaml配置文件路径 }";
+  "{help h usage ? |                     | 输出命令行参数说明}"
+  "{@config-path   | configs/sentry.yaml | yaml配置文件路径 }";
 
 using namespace std::chrono_literals;
 
@@ -33,20 +37,55 @@ int main(int argc, char * argv[])
 {
   cv::CommandLineParser cli(argc, argv, keys);
   auto config_path = cli.get<std::string>("@config-path");
-  if (cli.has("help") || !cli.has("@config-path")) {
+  if (cli.has("help") || config_path.empty()) {
     cli.printMessage();
     return 0;
   }
+
+  auto yaml = tools::load(config_path);
+  const bool auto_fire = yaml["auto_fire"] ? yaml["auto_fire"].as<bool>() : true;
+  const bool has_display = std::getenv("DISPLAY") != nullptr;
+  const bool dual_camera =
+    (yaml["dual_camera"] ? yaml["dual_camera"].as<bool>() : false) && yaml["camera_left"] &&
+    yaml["camera_right"];
+  const int lost_frames = yaml["lost_frames"] ? yaml["lost_frames"].as<int>() : 5;
+  const auto cam_timeout =
+    std::chrono::milliseconds(yaml["camera_timeout_ms"] ? yaml["camera_timeout_ms"].as<int>() : 500);
+  const auto retry_delay =
+    std::chrono::milliseconds(yaml["retry_delay_ms"] ? yaml["retry_delay_ms"].as<int>() : 500);
+  const double tele_margin_x =
+    yaml["tele_switch_margin_x"] ? yaml["tele_switch_margin_x"].as<double>() : 260.0;
+  const double tele_margin_y =
+    yaml["tele_switch_margin_y"] ? yaml["tele_switch_margin_y"].as<double>() : 200.0;
+
+  tools::logger()->info(
+    "[standard_mpc] config={}, dual_camera={}, auto_fire={}, display={}", config_path, dual_camera,
+    auto_fire, has_display);
 
   tools::Exiter exiter;
   tools::Plotter plotter;
   tools::Recorder recorder;
 
   io::Gimbal gimbal(config_path);
-  io::Camera camera(config_path);
 
-  auto_aim::YOLO yolo(config_path, true);
+  std::unique_ptr<io::Camera> single_cam;
+  std::unique_ptr<io::Camera> wide_cam;
+  std::unique_ptr<io::Camera> tele_cam;
+  auto_aim::CameraCalibration wide_calib;
+  auto_aim::CameraCalibration tele_calib;
+
+  if (dual_camera) {
+    wide_cam = std::make_unique<io::Camera>(config_path, "camera_left");
+    tele_cam = std::make_unique<io::Camera>(config_path, "camera_right");
+    wide_calib = auto_aim::Solver::load_camera_calibration(config_path, "camera_left");
+    tele_calib = auto_aim::Solver::load_camera_calibration(config_path, "camera_right");
+  } else {
+    single_cam = std::make_unique<io::Camera>(config_path);
+  }
+
+  auto_aim::YOLO yolo(config_path, has_display);
   auto_aim::Solver solver(config_path);
+  if (dual_camera) solver.set_camera_calibration(wide_calib);
   auto_aim::Tracker tracker(config_path, solver);
   auto_aim::Planner planner(config_path);
 
@@ -60,18 +99,13 @@ int main(int argc, char * argv[])
   auto_buff::Aimer buff_aimer(config_path);
 
   cv::Mat img;
-  Eigen::Quaterniond q;
   std::chrono::steady_clock::time_point t;
 
   std::atomic<bool> quit = false;
-
   std::atomic<io::GimbalMode> mode{io::GimbalMode::IDLE};
   auto last_mode{io::GimbalMode::IDLE};
 
   auto plan_thread = std::thread([&]() {
-    auto t0 = std::chrono::steady_clock::now();
-    uint16_t last_bullet_count = 0;
-
     while (!quit) {
       if (!target_queue.empty() && mode == io::GimbalMode::AUTO_AIM) {
         auto target = target_queue.front();
@@ -79,14 +113,20 @@ int main(int argc, char * argv[])
         auto plan = planner.plan(target, gs.bullet_speed);
 
         gimbal.send(
-          plan.control, plan.fire, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
-          plan.pitch_acc);
+          plan.control, plan.control && plan.fire && auto_fire, plan.yaw, plan.yaw_vel,
+          plan.yaw_acc, plan.pitch, plan.pitch_vel, plan.pitch_acc);
 
         std::this_thread::sleep_for(10ms);
       } else
         std::this_thread::sleep_for(200ms);
     }
   });
+
+  cv::Mat cam_imgs[2];
+  std::chrono::steady_clock::time_point cam_stamps[2]{};
+  bool use_tele = false;
+  int tele_misses = 0;
+  std::chrono::steady_clock::time_point retry_at{};
 
   while (!exiter.exit()) {
     mode = gimbal.mode();
@@ -96,7 +136,35 @@ int main(int argc, char * argv[])
       last_mode = mode.load();
     }
 
-    camera.read(img, t);
+    bool tele_online = false;
+    if (dual_camera) {
+      bool fresh[2] = {
+        wide_cam->try_read(cam_imgs[0], cam_stamps[0]),
+        tele_cam->try_read(cam_imgs[1], cam_stamps[1])};
+      const auto now = std::chrono::steady_clock::now();
+      bool online[2] = {
+        !cam_imgs[0].empty() && (now - cam_stamps[0] < cam_timeout),
+        !cam_imgs[1].empty() && (now - cam_stamps[1] < cam_timeout)};
+      tele_online = online[1];
+
+      if (use_tele && (!online[1] || mode.load() != io::GimbalMode::AUTO_AIM)) {
+        use_tele = false;
+        tele_misses = 0;
+        retry_at = now + retry_delay;
+      }
+
+      const int active = use_tele ? 1 : 0;
+      if (!fresh[active] || !online[active]) {
+        std::this_thread::sleep_for(1ms);
+        continue;
+      }
+      img = cam_imgs[active];
+      t = cam_stamps[active];
+      solver.set_camera_calibration(use_tele ? tele_calib : wide_calib);
+    } else {
+      single_cam->read(img, t);
+    }
+
     auto q = gimbal.q(t);
     auto gs = gimbal.state();
     recorder.record(img, q, t);
@@ -110,6 +178,29 @@ int main(int argc, char * argv[])
         target_queue.push(targets.front());
       else
         target_queue.push(std::nullopt);
+
+      if (dual_camera) {
+        const auto now = std::chrono::steady_clock::now();
+        if (use_tele) {
+          if (!armors.empty()) {
+            tele_misses = 0;
+          } else if (++tele_misses >= lost_frames) {
+            use_tele = false;
+            tele_misses = 0;
+            retry_at = now + retry_delay;
+            tools::logger()->info("[dual_camera] 16mm lost -> 6mm wide patrol");
+          }
+        } else if (!armors.empty() && !targets.empty() && tele_online && now >= retry_at) {
+          const auto & a = armors.front();
+          const double dx = std::abs(a.center.x - img.cols * 0.5);
+          const double dy = std::abs(a.center.y - img.rows * 0.5);
+          if (dx <= tele_margin_x && dy <= tele_margin_y) {
+            use_tele = true;
+            tele_misses = 0;
+            tools::logger()->info("[dual_camera] 6mm -> 16mm tele handoff");
+          }
+        }
+      }
     }
 
     /// 打符
@@ -131,8 +222,9 @@ int main(int argc, char * argv[])
         buff_plan = buff_aimer.mpc_aim(target_copy, t, gs, true);
       }
       gimbal.send(
-        buff_plan.control, buff_plan.fire, buff_plan.yaw, buff_plan.yaw_vel, buff_plan.yaw_acc,
-        buff_plan.pitch, buff_plan.pitch_vel, buff_plan.pitch_acc);
+        buff_plan.control, buff_plan.control && buff_plan.fire && auto_fire, buff_plan.yaw,
+        buff_plan.yaw_vel, buff_plan.yaw_acc, buff_plan.pitch, buff_plan.pitch_vel,
+        buff_plan.pitch_acc);
 
     } else
       gimbal.send(false, false, 0, 0, 0, 0, 0, 0);

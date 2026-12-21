@@ -4,16 +4,30 @@
 #include <Eigen/Dense>  // 必须在opencv2/core/eigen.hpp上面
 #include <Eigen/Geometry>
 #include <opencv2/core/eigen.hpp>
+#include <string>
 
 #include "armor.hpp"
 #include "tools/opencv_compat.hpp"
 
 namespace auto_aim
 {
+struct CameraCalibration
+{
+  cv::Mat camera_matrix;
+  cv::Mat distort_coeffs;
+  Eigen::Matrix3d R_camera2gimbal;
+  Eigen::Vector3d t_camera2gimbal;
+};
+
 class Solver
 {
 public:
   explicit Solver(const std::string & config_path);
+
+  static CameraCalibration load_camera_calibration(
+    const std::string & config_path, const std::string & camera_node = "");
+
+  void set_camera_calibration(const CameraCalibration & calib);
 
   Eigen::Matrix3d R_gimbal2world() const;
 

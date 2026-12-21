@@ -43,6 +43,40 @@ Solver::Solver(const std::string & config_path) : R_gimbal2world_(Eigen::Matrix3
   cv::eigen2cv(distort_coeffs, distort_coeffs_);
 }
 
+CameraCalibration Solver::load_camera_calibration(
+  const std::string & config_path, const std::string & camera_node)
+{
+  auto yaml = YAML::LoadFile(config_path);
+  YAML::Node node = (!camera_node.empty() && yaml[camera_node]) ? yaml[camera_node] : yaml;
+
+  auto get_vec = [&](const char * key) -> std::vector<double> {
+    if (node[key]) return node[key].as<std::vector<double>>();
+    return yaml[key].as<std::vector<double>>();
+  };
+
+  CameraCalibration calib;
+  auto R_c2g_data = get_vec("R_camera2gimbal");
+  auto t_c2g_data = get_vec("t_camera2gimbal");
+  auto cm_data = get_vec("camera_matrix");
+  auto dc_data = get_vec("distort_coeffs");
+
+  calib.R_camera2gimbal = Eigen::Matrix<double, 3, 3, Eigen::RowMajor>(R_c2g_data.data());
+  calib.t_camera2gimbal = Eigen::Matrix<double, 3, 1>(t_c2g_data.data());
+  Eigen::Matrix<double, 3, 3, Eigen::RowMajor> cm(cm_data.data());
+  Eigen::Matrix<double, 1, 5> dc(dc_data.data());
+  cv::eigen2cv(cm, calib.camera_matrix);
+  cv::eigen2cv(dc, calib.distort_coeffs);
+  return calib;
+}
+
+void Solver::set_camera_calibration(const CameraCalibration & calib)
+{
+  camera_matrix_ = calib.camera_matrix.clone();
+  distort_coeffs_ = calib.distort_coeffs.clone();
+  R_camera2gimbal_ = calib.R_camera2gimbal;
+  t_camera2gimbal_ = calib.t_camera2gimbal;
+}
+
 Eigen::Matrix3d Solver::R_gimbal2world() const { return R_gimbal2world_; }
 
 void Solver::set_R_gimbal2world(const Eigen::Quaterniond & q)

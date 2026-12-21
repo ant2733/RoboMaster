@@ -1,15 +1,16 @@
-# enemy_color: "red"
-enemy_color: "blue"
+enemy_color: "red"
+# enemy_color: "blue"
 
 
 #####-----神经网络参数-----#####
-yolo_name: yolov5
+yolo_name: yolo11
 classify_model: assets/tiny_resnet.onnx
 yolo11_model_path: assets/yolo11.xml
 yolov8_model_path: assets/yolov8.xml
 yolov5_model_path: assets/yolov5.xml
-device: GPU
-min_confidence: 0.8
+# 本机当前已验证 CPU 推理稳定（~12ms/帧，80FPS）；如后续装 Intel OpenCL 驱动可改 GPU
+device: CPU
+min_confidence: 0.65
 use_traditional: true
 
 #####-----ROI-----#####
@@ -33,11 +34,42 @@ usb_exposure: 500 #1-80000______250
 usb_gamma: 160
 usb_gain: 10 #0-96
 
-#####-----工业相机参数-----#####
+#####-----双工业相机参数（6mm 广角巡航 + 16mm 长焦精瞄）-----#####
+dual_camera: true
+lost_frames: 5            # 16mm 连续漏检 5 帧立即退回 6mm 广角
+camera_timeout_ms: 500    # 单路相机断帧超时判定
+retry_delay_ms: 500       # 退回广角后再次尝试切 16mm 的冷却时间
+tele_switch_margin_x: 160 # 6mm 画面中目标进入中心 ±260px(±8.5°) 才切 16mm
+tele_switch_margin_y: 120 # 6mm 画面中目标进入中心 ±200px(±6.5°) 才切 16mm
+
+camera_left:  # 6 mm 广角（巡航 + 近距）
+  camera_name: "hikrobot"
+  exposure_ms: 15.0
+  gain: 16.9
+  vid_pid: "2bdf:0001"
+  serial_number: "DB3093169"
+  camera_matrix: [1740.0, 0, 720.0, 0, 1740.0, 540.0, 0, 0, 1]
+  distort_coeffs: [0, 0, 0, 0, 0]
+  R_camera2gimbal: [0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]
+  t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+
+camera_right:  # 16 mm 长焦（远距精瞄，fx=fy≈16/0.00345=4638）
+  camera_name: "hikrobot"
+  exposure_ms: 15.0
+  gain: 16.9
+  vid_pid: "2bdf:0001"
+  serial_number: "DB3093278"
+  camera_matrix: [4638.0, 0, 720.0, 0, 4638.0, 540.0, 0, 0, 1]
+  distort_coeffs: [0, 0, 0, 0, 0]
+  R_camera2gimbal: [0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0]
+  t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+
+#####-----默认单相机兼容参数（供单目工具/标定程序使用）-----#####
 camera_name: "hikrobot"
-exposure_ms: 0.8
+exposure_ms: 15.0
 gain: 16.9
 vid_pid: "2bdf:0001"
+serial_number: "DB3093169"
 
 #####-----传统方法参数-----#####
 threshold: 150
@@ -49,17 +81,23 @@ min_armor_ratio: 1
 max_armor_ratio: 5
 max_side_ratio: 1.5
 max_rectangular_error: 25 # degree
-min_confidence: 0.8
+min_confidence: 0.65
 
-#####-----cboard参数-----#####
+#####-----cboard参数（旧版 CAN，保留兼容）-----#####
 quaternion_canid: 0x01
 bullet_speed_canid: 0x110
 send_canid: 0xff
 can_interface: "can0"
 
+#####-----gimbal参数（新版 USB CDC 43B/29B 串口协议，适配当前电控）-----#####
+com_port: "/dev/gimbal"
+baudrate: 115200
+override_q_yaw_with_enc: false
+adapt_cboard_pitch: false
+
 #####-----tracker参数-----#####
-min_detect_count: 5
-max_temp_lost_count: 25
+min_detect_count: 2
+max_temp_lost_count: 35
 outpost_max_temp_lost_count: 75
 
 #####-----aimer参数-----#####
@@ -73,24 +111,38 @@ decision_speed: 10 # rad/s
 high_speed_delay_time: 0.026 # s
 low_speed_delay_time: 0.010 # s
 
+#####-----planner参数（MPC 轨迹规划，适配 standard_mpc / auto_aim_debug_mpc）-----#####
+fire_thresh: 0.025  # 约 1.4 deg，避免高频抖动反复重置电控 SPINUP
+
+max_yaw_acc: 50
+Q_yaw: [9e6, 0]
+R_yaw: [1]
+
+max_pitch_acc: 100
+Q_pitch: [9e6, 0]
+R_pitch: [1]
+
 #####-----shooter参数-----#####
 first_tolerance: 5 # 近距离射击容差，degree
 second_tolerance: 2 # 远距离射击容差，degree
 judge_distance: 3 #距离判断阈值
-auto_fire: true # 是否由自瞄控制射击
+auto_fire: true
 
 #####-----decider参数-----#####
 mode: 1
 
-#####-----工业相机标定参数-----#####
-R_gimbal2imubody: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+#####-----工业相机默认标定参数（6mm 标称值，单目兼容）-----#####
+# 实测低头时 IMU q_pitch 变负（与视觉低头为正相反），C板相对云台绕Z旋转180°
+R_gimbal2imubody: [-1, 0, 0, 0, -1, 0, 0, 0, 1]
 
-# 重投影误差: 0.1833px
-camera_matrix: [2414.9359264386621, 0, 717.26243105567414, 0, 2418.0489262208148, 582.68540529942845, 0, 0, 1]
-distort_coeffs: [-0.0209453389287673, 0.15028138841073832, -0.0006517722113234505, -0.0016861906197686788, 0]
-
-# 相机同理想情况的偏角: yaw-1.11 pitch0.01 roll-0.06 degree
-# 标定板到世界坐标系原点的水平距离: 1.20 m
-# 标定板同竖直摆放时的偏角: yaw123.89 pitch14.05 roll-0.86 degree
+camera_matrix: [1740.0, 0, 720.0, 0, 1740.0, 540.0, 0, 0, 1]
+distort_coeffs: [0, 0, 0, 0, 0]
 R_camera2gimbal: [0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]
 t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+
+#####-----buff_detector参数（供 standard_mpc 完整启动兼容）-----#####
+model: "assets/yolo11_buff_int8.xml"
+
+#####-----buff_aimer参数-----#####
+fire_gap_time: 0.700   # s
+predict_time: 0.120     # s

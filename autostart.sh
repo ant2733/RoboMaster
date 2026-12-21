@@ -1,5 +1,5 @@
 sleep 5
-cd ~/Documents/RoboMaster/sp_vision_25/
+cd ~/rm/RoboMaster/
 screen \
     -L \
     -Logfile logs/$(date "+%Y-%m-%d_%H-%M-%S").screenlog \

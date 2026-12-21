@@ -81,7 +81,11 @@ bool RansacSineFitter::fit_partial_model(
   }
 
   try {
+#if EIGEN_MAJOR_VERSION >= 5
     params = X.bdcSvd<Eigen::ComputeThinU | Eigen::ComputeThinV>().solve(Y);
+#else
+    params = X.bdcSvd(Eigen::ComputeThinU | Eigen::ComputeThinV).solve(Y);
+#endif
     return true;
   } catch (...) {
     return false;

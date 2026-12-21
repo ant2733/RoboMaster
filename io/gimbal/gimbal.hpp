@@ -4,13 +4,14 @@
 #include <Eigen/Geometry>
 #include <atomic>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <tuple>
 
 #include "serial/serial.h"
-#include "tools/thread_safe_queue.hpp"
 
 namespace io
 {
@@ -87,14 +88,21 @@ private:
   std::thread thread_;
   std::atomic<bool> quit_ = false;
   mutable std::mutex mutex_;
+  std::condition_variable q_cv_;
 
   GimbalToVision rx_data_;
   VisionToGimbal tx_data_;
 
   GimbalMode mode_ = GimbalMode::IDLE;
-  GimbalState state_;
-  tools::ThreadSafeQueue<std::tuple<Eigen::Quaterniond, std::chrono::steady_clock::time_point>>
-    queue_{1000};
+  bool override_q_yaw_with_enc_ = false;
+  bool adapt_cboard_pitch_ = false;
+  float pitch_offset_rad_ = 0.0f;
+  bool pitch_offset_ready_ = false;
+  GimbalState state_{};
+
+  // 非破坏性环形四元数历史缓冲（支持双相机乱序时间戳查询，永不阻塞死锁）
+  static constexpr size_t kMaxQueueSize = 500;
+  std::deque<std::tuple<Eigen::Quaterniond, std::chrono::steady_clock::time_point>> q_history_;
 
   bool read(uint8_t * buffer, size_t size);
   void read_thread();
