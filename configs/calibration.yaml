@@ -1,16 +1,41 @@
-pattern_cols: 10
-pattern_rows: 7
-center_distance_mm: 40
+# 标定板参数（DFvision Q12-240-15：12x9 方格 -> 11x8 内角点，单格 15mm）
+pattern_type: "chessboard"
+pattern_cols: 11
+pattern_rows: 8
+center_distance_mm: 15.0
 
-R_gimbal2imubody: [1, 0, 0, 0, 1, 0,  0, 0, 1]
+# 本车 C 板绕 Z 旋转 180°
+R_gimbal2imubody: [-1, 0, 0, 0, -1, 0, 0, 0, 1]
 
+# 串口云台（USB CDC 43B 协议）
+com_port: "/dev/gimbal"
+baudrate: 115200
+override_q_yaw_with_enc: false
+adapt_cboard_pitch: false
+
+# 默认单相机（6mm 广角）
 camera_name: "hikrobot"
-exposure_ms: 3
-gain: 10.0
+exposure_ms: 15.0
+gain: 16.9
 vid_pid: "2bdf:0001"
+serial_number: "DB3093169"
+camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
+distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
 
-#####-----cboard参数-----#####
-quaternion_canid: 0x01
-bullet_speed_canid: 0x110
-send_canid: 0xff
-can_interface: "can0"
+camera_left:  # 6mm 广角（重投影误差 0.1916 px）
+  camera_name: "hikrobot"
+  exposure_ms: 15.0
+  gain: 16.9
+  vid_pid: "2bdf:0001"
+  serial_number: "DB3093169"
+  camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
+  distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
+
+camera_right:  # 16mm 长焦（重投影误差 0.2118 px）
+  camera_name: "hikrobot"
+  exposure_ms: 15.0
+  gain: 16.9
+  vid_pid: "2bdf:0001"
+  serial_number: "DB3093278"
+  camera_matrix: [5377.459347, 0, 719.5, 0, 5373.004218, 539.5, 0, 0, 1]
+  distort_coeffs: [0.045245, 1.285889, 0, 0, 0]

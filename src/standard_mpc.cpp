@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -57,6 +58,8 @@ int main(int argc, char * argv[])
     yaml["tele_switch_margin_x"] ? yaml["tele_switch_margin_x"].as<double>() : 260.0;
   const double tele_margin_y =
     yaml["tele_switch_margin_y"] ? yaml["tele_switch_margin_y"].as<double>() : 200.0;
+  const double tele_min_dist =
+    yaml["tele_min_distance"] ? yaml["tele_min_distance"].as<double>() : 3.0;
 
   tools::logger()->info(
     "[standard_mpc] config={}, dual_camera={}, auto_fire={}, display={}", config_path, dual_camera,
@@ -103,22 +106,83 @@ int main(int argc, char * argv[])
 
   std::atomic<bool> quit = false;
   std::atomic<io::GimbalMode> mode{io::GimbalMode::IDLE};
+  std::atomic<int> last_armor_cnt{0};
+  std::atomic<int> frame_cnt{0};
+  std::atomic<double> last_det_ms{0.0};
+  std::atomic<bool> active_is_tele{false};
+  std::atomic<bool> wide_online_flag{false};
+  std::atomic<bool> tele_online_flag{false};
+  std::atomic<int64_t> last_target_push_ns{0};
+  auto last_status_log = std::chrono::steady_clock::now() - 1s;
   auto last_mode{io::GimbalMode::IDLE};
 
   auto plan_thread = std::thread([&]() {
+    auto last_fire_true = std::chrono::steady_clock::time_point::min();
+    auto_aim::Plan last_good_plan{false};
+
     while (!quit) {
-      if (!target_queue.empty() && mode == io::GimbalMode::AUTO_AIM) {
+      if (mode == io::GimbalMode::AUTO_AIM) {
         auto target = target_queue.front();
         auto gs = gimbal.state();
-        auto plan = planner.plan(target, gs.bullet_speed);
 
+        auto now_fire = std::chrono::steady_clock::now();
+        auto now_ns = now_fire.time_since_epoch().count();
+        bool target_fresh = (now_ns - last_target_push_ns.load()) < 150'000'000LL;
+        auto_aim::Plan plan{false};
+        if (target_fresh) {
+          plan = planner.plan(target, gs.bullet_speed);
+        }
+
+        if (plan.control) {
+          last_good_plan = plan;
+          if (plan.fire && auto_fire) {
+            last_fire_true = now_fire;
+          }
+        }
+
+        const bool fire_hold =
+          target_fresh && auto_fire &&
+          (last_fire_true != std::chrono::steady_clock::time_point::min()) &&
+          (now_fire - last_fire_true < 450ms);
+        if (!plan.control && fire_hold && last_good_plan.control) {
+          plan = last_good_plan;
+          plan.yaw_vel = 0.0f;
+          plan.yaw_acc = 0.0f;
+          plan.pitch_vel = 0.0f;
+          plan.pitch_acc = 0.0f;
+        }
+
+        if (last_armor_cnt.load() == 0) {
+          plan.yaw_vel = 0.0f;
+          plan.yaw_acc = 0.0f;
+          plan.pitch_vel = 0.0f;
+          plan.pitch_acc = 0.0f;
+        } else {
+          plan.yaw_vel = std::clamp(plan.yaw_vel * 0.3f, -1.5f, 1.5f);
+          plan.pitch_vel = std::clamp(plan.pitch_vel * 0.3f, -1.5f, 1.5f);
+        }
+
+        const bool fire_cmd = plan.control && auto_fire && (plan.fire || fire_hold);
         gimbal.send(
-          plan.control, plan.control && plan.fire && auto_fire, plan.yaw, plan.yaw_vel,
-          plan.yaw_acc, plan.pitch, plan.pitch_vel, plan.pitch_acc);
+          plan.control, fire_cmd, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
+          plan.pitch_acc);
 
-        std::this_thread::sleep_for(10ms);
-      } else
-        std::this_thread::sleep_for(200ms);
+        auto now_log = std::chrono::steady_clock::now();
+        auto dt_log = tools::delta_time(now_log, last_status_log);
+        if (dt_log >= 0.5) {
+          last_status_log = now_log;
+          double fps = frame_cnt.exchange(0) / dt_log;
+          constexpr double R2D = 57.2957795;
+          tools::logger()->info(
+            "[standard_mpc] cam={}({}/{}) fps={:.1f} det={:.1f}ms armors={} ctrl={} fire={} "
+            "cnt={} cmd=({:+.2f},{:+.2f})deg enc=({:+.2f},{:+.2f})deg",
+            active_is_tele.load() ? "TELE16" : "WIDE6", wide_online_flag.load() ? "6OK" : "6--",
+            tele_online_flag.load() ? "16OK" : "16--", fps, last_det_ms.load(),
+            last_armor_cnt.load(), plan.control, fire_cmd, gs.bullet_count, plan.yaw * R2D,
+            plan.pitch * R2D, gs.yaw * R2D, gs.pitch * R2D);
+        }
+      }
+      std::this_thread::sleep_for(10ms);
     }
   });
 
@@ -145,6 +209,8 @@ int main(int argc, char * argv[])
       bool online[2] = {
         !cam_imgs[0].empty() && (now - cam_stamps[0] < cam_timeout),
         !cam_imgs[1].empty() && (now - cam_stamps[1] < cam_timeout)};
+      wide_online_flag = online[0];
+      tele_online_flag = online[1];
       tele_online = online[1];
 
       if (use_tele && (!online[1] || mode.load() != io::GimbalMode::AUTO_AIM)) {
@@ -172,12 +238,18 @@ int main(int argc, char * argv[])
 
     /// 自瞄
     if (mode.load() == io::GimbalMode::AUTO_AIM) {
+      auto t_det0 = std::chrono::steady_clock::now();
       auto armors = yolo.detect(img);
+      last_det_ms = tools::delta_time(std::chrono::steady_clock::now(), t_det0) * 1000.0;
+      frame_cnt++;
+
       auto targets = tracker.track(armors, t);
+      last_armor_cnt = static_cast<int>(armors.size());
       if (!targets.empty())
         target_queue.push(targets.front());
       else
         target_queue.push(std::nullopt);
+      last_target_push_ns = std::chrono::steady_clock::now().time_since_epoch().count();
 
       if (dual_camera) {
         const auto now = std::chrono::steady_clock::now();
@@ -192,14 +264,24 @@ int main(int argc, char * argv[])
           }
         } else if (!armors.empty() && !targets.empty() && tele_online && now >= retry_at) {
           const auto & a = armors.front();
+          const auto x = targets.front().ekf_x();
+          const double target_dist = std::hypot(x[0], x[2]);
           const double dx = std::abs(a.center.x - img.cols * 0.5);
           const double dy = std::abs(a.center.y - img.rows * 0.5);
-          if (dx <= tele_margin_x && dy <= tele_margin_y) {
-            use_tele = true;
-            tele_misses = 0;
-            tools::logger()->info("[dual_camera] 6mm -> 16mm tele handoff");
+          if (target_dist >= tele_min_dist && dx <= tele_margin_x && dy <= tele_margin_y) {
+            auto tele_probe = yolo.detect(cam_imgs[1]);
+            if (!tele_probe.empty()) {
+              use_tele = true;
+              tele_misses = 0;
+              tools::logger()->info(
+                "[dual_camera] 6mm -> 16mm tele handoff (dist={:.2f}m, dx={:.0f}, dy={:.0f} px)",
+                target_dist, dx, dy);
+            } else {
+              retry_at = now + retry_delay;
+            }
           }
         }
+        active_is_tele = use_tele;
       }
     }
 

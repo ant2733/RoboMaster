@@ -34,11 +34,19 @@ Plan Planner::plan(Target target, double bullet_speed)
   // 1. Predict fly_time
   Eigen::Vector3d xyz;
   auto min_dist = 1e10;
-  for (auto & xyza : target.armor_xyza_list()) {
-    auto dist = xyza.head<2>().norm();
-    if (dist < min_dist) {
-      min_dist = dist;
-      xyz = xyza.head<3>();
+  const auto xyza_list_0 = target.armor_xyza_list();
+  if (
+    std::abs(target.ekf_x()[7]) < 2.0 && target.last_id >= 0 &&
+    target.last_id < static_cast<int>(xyza_list_0.size())) {
+    xyz = xyza_list_0[target.last_id].head<3>();
+    min_dist = xyza_list_0[target.last_id].head<2>().norm();
+  } else {
+    for (auto & xyza : xyza_list_0) {
+      auto dist = xyza.head<2>().norm();
+      if (dist < min_dist) {
+        min_dist = dist;
+        xyz = xyza.head<3>();
+      }
     }
   }
   auto bullet_traj = tools::Trajectory(bullet_speed, min_dist, xyz.z());
@@ -158,13 +166,24 @@ Eigen::Matrix<double, 2, 1> Planner::aim(const Target & target, double bullet_sp
   Eigen::Vector3d xyz;
   double yaw;
   auto min_dist = 1e10;
+  const auto xyza_list = target.armor_xyza_list();
 
-  for (auto & xyza : target.armor_xyza_list()) {
-    auto dist = xyza.head<2>().norm();
-    if (dist < min_dist) {
-      min_dist = dist;
-      xyz = xyza.head<3>();
-      yaw = xyza[3];
+  if (
+    std::abs(target.ekf_x()[7]) < 2.0 && target.last_id >= 0 &&
+    target.last_id < static_cast<int>(xyza_list.size())) {
+    // 非小陀螺状态下直接瞄准当前实测装甲板 last_id，防止角度噪声误切虚拟侧板偏 8~10°
+    const auto & xyza = xyza_list[target.last_id];
+    xyz = xyza.head<3>();
+    yaw = xyza[3];
+    min_dist = xyza.head<2>().norm();
+  } else {
+    for (auto & xyza : xyza_list) {
+      auto dist = xyza.head<2>().norm();
+      if (dist < min_dist) {
+        min_dist = dist;
+        xyz = xyza.head<3>();
+        yaw = xyza[3];
+      }
     }
   }
   debug_xyza = Eigen::Vector4d(xyz.x(), xyz.y(), xyz.z(), yaw);

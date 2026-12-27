@@ -10,7 +10,7 @@ yolov8_model_path: assets/yolov8.xml
 yolov5_model_path: assets/yolov5.xml
 # 本机当前已验证 CPU 推理稳定（~12ms/帧，80FPS）；如后续装 Intel OpenCL 驱动可改 GPU
 device: CPU
-min_confidence: 0.65
+min_confidence: 0.55
 use_traditional: true
 
 #####-----ROI-----#####
@@ -38,9 +38,10 @@ usb_gain: 10 #0-96
 dual_camera: true
 lost_frames: 5            # 16mm 连续漏检 5 帧立即退回 6mm 广角
 camera_timeout_ms: 500    # 单路相机断帧超时判定
-retry_delay_ms: 500       # 退回广角后再次尝试切 16mm 的冷却时间
-tele_switch_margin_x: 160 # 6mm 画面中目标进入中心 ±260px(±8.5°) 才切 16mm
-tele_switch_margin_y: 120 # 6mm 画面中目标进入中心 ±200px(±6.5°) 才切 16mm
+retry_delay_ms: 1500      # 退回广角后再次尝试切 16mm 的冷却时间
+tele_min_distance: 3.0    # 仅在目标距离 >= 3.0m 时尝试切 16mm 长焦（近距保持 6mm 防止视野过窄与未标定跳变）
+tele_switch_margin_x: 160 # 6mm 画面中目标进入中心 ±160px 才切 16mm
+tele_switch_margin_y: 120 # 6mm 画面中目标进入中心 ±120px 才切 16mm
 
 camera_left:  # 6 mm 广角（巡航 + 近距）
   camera_name: "hikrobot"
@@ -48,10 +49,10 @@ camera_left:  # 6 mm 广角（巡航 + 近距）
   gain: 16.9
   vid_pid: "2bdf:0001"
   serial_number: "DB3093169"
-  camera_matrix: [1740.0, 0, 720.0, 0, 1740.0, 540.0, 0, 0, 1]
-  distort_coeffs: [0, 0, 0, 0, 0]
-  R_camera2gimbal: [0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]
-  t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+  camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
+  distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
+  R_camera2gimbal: [0.010837, -0.003382, 0.999936, -0.999030, 0.042652, 0.010972, -0.042687, -0.999084, -0.002916]
+  t_camera2gimbal: [-0.050079, -0.003037, 0.083644]
 
 camera_right:  # 16 mm 长焦（远距精瞄，fx=fy≈16/0.00345=4638）
   camera_name: "hikrobot"
@@ -59,10 +60,10 @@ camera_right:  # 16 mm 长焦（远距精瞄，fx=fy≈16/0.00345=4638）
   gain: 16.9
   vid_pid: "2bdf:0001"
   serial_number: "DB3093278"
-  camera_matrix: [4638.0, 0, 720.0, 0, 4638.0, 540.0, 0, 0, 1]
-  distort_coeffs: [0, 0, 0, 0, 0]
-  R_camera2gimbal: [0.0, 0.0, 1.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0]
-  t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+  camera_matrix: [5377.459347, 0, 719.5, 0, 5373.004218, 539.5, 0, 0, 1]
+  distort_coeffs: [0.045245, 1.285889, 0, 0, 0]
+  R_camera2gimbal: [-0.002481, 0.013853, 0.999901, -0.999421, -0.033976, -0.002009, 0.033945, -0.999327, 0.013929]
+  t_camera2gimbal: [0.097261, -0.024831, 0.068536]
 
 #####-----默认单相机兼容参数（供单目工具/标定程序使用）-----#####
 camera_name: "hikrobot"
@@ -81,7 +82,7 @@ min_armor_ratio: 1
 max_armor_ratio: 5
 max_side_ratio: 1.5
 max_rectangular_error: 25 # degree
-min_confidence: 0.65
+min_confidence: 0.55
 
 #####-----cboard参数（旧版 CAN，保留兼容）-----#####
 quaternion_canid: 0x01
@@ -97,7 +98,7 @@ adapt_cboard_pitch: false
 
 #####-----tracker参数-----#####
 min_detect_count: 2
-max_temp_lost_count: 35
+max_temp_lost_count: 10
 outpost_max_temp_lost_count: 75
 
 #####-----aimer参数-----#####
@@ -135,10 +136,10 @@ mode: 1
 # 实测低头时 IMU q_pitch 变负（与视觉低头为正相反），C板相对云台绕Z旋转180°
 R_gimbal2imubody: [-1, 0, 0, 0, -1, 0, 0, 0, 1]
 
-camera_matrix: [1740.0, 0, 720.0, 0, 1740.0, 540.0, 0, 0, 1]
-distort_coeffs: [0, 0, 0, 0, 0]
-R_camera2gimbal: [0.01928451708725664, 0.00012696140743255463, 0.99981402834802846, -0.99981344688553653, -0.0010834913551969569, 0.019284643459122196, 0.0010857382619952124, -0.99999940496346484, 0.00010604311483339372]
-t_camera2gimbal: [0.13089617453251859, 0.0038468007459533785, 0.094139945222010288]
+camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
+distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
+R_camera2gimbal: [0.010837, -0.003382, 0.999936, -0.999030, 0.042652, 0.010972, -0.042687, -0.999084, -0.002916]
+t_camera2gimbal: [-0.050079, -0.003037, 0.083644]
 
 #####-----buff_detector参数（供 standard_mpc 完整启动兼容）-----#####
 model: "assets/yolo11_buff_int8.xml"

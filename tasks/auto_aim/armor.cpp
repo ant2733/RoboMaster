@@ -89,6 +89,12 @@ Armor::Armor(
     this->color = color;
     this->name = name;
     this->type = type;
+    if (
+      (this->name == ArmorName::three || this->name == ArmorName::four ||
+       this->name == ArmorName::five) &&
+      this->type == ArmorType::big && this->ratio < 3.2) {
+      this->type = ArmorType::small;
+    }
   } else {
     this->color = blue;      // Default
     this->name = not_armor;  // Default
@@ -137,6 +143,12 @@ Armor::Armor(
     this->color = color;
     this->name = name;
     this->type = type;
+    if (
+      (this->name == ArmorName::three || this->name == ArmorName::four ||
+       this->name == ArmorName::five) &&
+      this->type == ArmorType::big && this->ratio < 3.2) {
+      this->type = ArmorType::small;
+    }
   } else {
     this->color = blue;      // Default
     this->name = not_armor;  // Default

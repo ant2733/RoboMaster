@@ -1,5 +1,6 @@
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -27,6 +28,7 @@ using namespace std::chrono_literals;
 
 const std::string keys =
   "{help h usage ? |                     | 输出命令行参数说明}"
+  "{dry-run        | false               | 只读诊断模式：不控云台、不开火，打印 px/d/gim/wld/cmd/enc}"
   "{@config-path   | configs/sentry.yaml | 位置参数，yaml配置文件路径 }";
 
 int main(int argc, char * argv[])
@@ -42,7 +44,8 @@ int main(int argc, char * argv[])
   }
 
   auto yaml = tools::load(config_path);
-  const bool auto_fire = yaml["auto_fire"] ? yaml["auto_fire"].as<bool>() : true;
+  const bool dry_run = cli.get<bool>("dry-run");
+  const bool auto_fire = !dry_run && (yaml["auto_fire"] ? yaml["auto_fire"].as<bool>() : true);
   const bool has_display = std::getenv("DISPLAY") != nullptr;
   const bool dual_camera =
     (yaml["dual_camera"] ? yaml["dual_camera"].as<bool>() : false) && yaml["camera_left"] &&
@@ -56,6 +59,8 @@ int main(int argc, char * argv[])
     yaml["tele_switch_margin_x"] ? yaml["tele_switch_margin_x"].as<double>() : 260.0;
   const double tele_margin_y =
     yaml["tele_switch_margin_y"] ? yaml["tele_switch_margin_y"].as<double>() : 200.0;
+  const double tele_min_dist =
+    yaml["tele_min_distance"] ? yaml["tele_min_distance"].as<double>() : 3.0;
 
   tools::logger()->info(
     "[auto_aim_debug_mpc] config={}, dual_camera={}, auto_fire={}, display={}", config_path,
@@ -89,6 +94,11 @@ int main(int argc, char * argv[])
 
   std::atomic<bool> quit = false;
   std::atomic<int> last_armor_cnt{0};
+  std::atomic<double> dbg_px_u{0.0}, dbg_px_v{0.0}, dbg_dist{0.0};
+  std::atomic<double> dbg_gim_yaw{0.0}, dbg_gim_pit{0.0};
+  std::atomic<double> dbg_wld_yaw{0.0}, dbg_wld_pit{0.0};
+  std::atomic<double> dbg_vx{0.0}, dbg_vy{0.0}, dbg_ratio{0.0};
+  std::atomic<int> dbg_is_big{0};
   std::atomic<int> frame_cnt{0};
   std::atomic<double> last_det_ms{0.0};
   std::atomic<bool> active_is_tele{false};
@@ -135,10 +145,24 @@ int main(int argc, char * argv[])
         plan.pitch_vel = 0.0f;
         plan.pitch_acc = 0.0f;
       }
+      // 限幅速度前馈，且在丢帧外推期（armors==0）清零前馈，防止 EKF 速度尖峰引起云台抽搐
+      if (last_armor_cnt.load() == 0) {
+        plan.yaw_vel = 0.0f;
+        plan.yaw_acc = 0.0f;
+        plan.pitch_vel = 0.0f;
+        plan.pitch_acc = 0.0f;
+      } else {
+        plan.yaw_vel = std::clamp(plan.yaw_vel * 0.3f, -1.5f, 1.5f);
+        plan.pitch_vel = std::clamp(plan.pitch_vel * 0.3f, -1.5f, 1.5f);
+      }
       const bool fire_cmd = plan.control && auto_fire && (plan.fire || fire_hold);
-      gimbal.send(
-        plan.control, fire_cmd, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
-        plan.pitch_acc);
+      if (dry_run) {
+        gimbal.send(false, false, 0, 0, 0, 0, 0, 0);
+      } else {
+        gimbal.send(
+          plan.control, fire_cmd, plan.yaw, plan.yaw_vel, plan.yaw_acc, plan.pitch, plan.pitch_vel,
+          plan.pitch_acc);
+      }
 
       auto fired = gs.bullet_count > last_bullet_count;
       last_bullet_count = gs.bullet_count;
@@ -175,18 +199,22 @@ int main(int argc, char * argv[])
 
       auto now_log = std::chrono::steady_clock::now();
       auto dt_log = tools::delta_time(now_log, last_status_log);
-      if (dt_log >= 0.5) {
+      if (dt_log >= (dry_run ? 0.25 : 0.5)) {
         last_status_log = now_log;
         double fps = frame_cnt.exchange(0) / dt_log;
         constexpr double R2D = 57.2957795;
         if (dual_camera) {
           tools::logger()->info(
-            "[auto_aim_debug_mpc] cam={}({}/{}) fps={:.1f} det={:.1f}ms mode={} armors={} "
-            "ctrl={} fire={} cnt={} cmd=({:+.2f},{:+.2f})deg enc=({:+.2f},{:+.2f})deg",
+            "[auto_aim_debug_mpc] cam={}({}/{}) fps={:.1f} det={:.1f}ms armors={} "
+            "px=({:.0f},{:.0f}) d={:.2f}m({}/{:.1f}) gim=({:+.1f},{:+.1f}) wld=({:+.1f},{:+.1f}) "
+            "v=({:+.2f},{:+.2f}) ctrl={} fire={} cnt={} cmd=({:+.2f},{:+.2f}) enc=({:+.2f},{:+.2f})",
             active_is_tele.load() ? "TELE16" : "WIDE6", wide_online_flag.load() ? "6OK" : "6--",
-            tele_online_flag.load() ? "16OK" : "16--", fps, last_det_ms.load(), gimbal.str(mode),
-            last_armor_cnt.load(), plan.control, fire_cmd, gs.bullet_count, plan.yaw * R2D,
-            plan.pitch * R2D, gs.yaw * R2D, gs.pitch * R2D);
+            tele_online_flag.load() ? "16OK" : "16--", fps, last_det_ms.load(),
+            last_armor_cnt.load(), dbg_px_u.load(), dbg_px_v.load(), dbg_dist.load(),
+            dbg_is_big.load() ? "B" : "S", dbg_ratio.load(),
+            dbg_gim_yaw.load(), dbg_gim_pit.load(), dbg_wld_yaw.load(), dbg_wld_pit.load(),
+            dbg_vx.load(), dbg_vy.load(), plan.control, fire_cmd, gs.bullet_count,
+            plan.yaw * R2D, plan.pitch * R2D, gs.yaw * R2D, gs.pitch * R2D);
         } else {
           tools::logger()->info(
             "[auto_aim_debug_mpc] fps={:.1f} det={:.1f}ms mode={} armors={} ctrl={} fire={} "
@@ -261,6 +289,24 @@ int main(int argc, char * argv[])
 
     auto targets = tracker.track(armors, t);
     last_armor_cnt = static_cast<int>(armors.size());
+    if (!armors.empty()) {
+      const auto & a0 = armors.front();
+      constexpr double R2D = 57.2957795;
+      dbg_px_u = a0.center.x;
+      dbg_px_v = a0.center.y;
+      dbg_dist = a0.xyz_in_gimbal.norm();
+      dbg_ratio = a0.ratio;
+      dbg_is_big = (a0.type == auto_aim::ArmorType::big) ? 1 : 0;
+      dbg_gim_yaw = std::atan2(a0.xyz_in_gimbal[1], a0.xyz_in_gimbal[0]) * R2D;
+      dbg_gim_pit = -std::atan2(a0.xyz_in_gimbal[2], std::hypot(a0.xyz_in_gimbal[0], a0.xyz_in_gimbal[1])) * R2D;
+      dbg_wld_yaw = std::atan2(a0.xyz_in_world[1], a0.xyz_in_world[0]) * R2D;
+      dbg_wld_pit = -std::atan2(a0.xyz_in_world[2], std::hypot(a0.xyz_in_world[0], a0.xyz_in_world[1])) * R2D;
+    }
+    if (!targets.empty()) {
+      const auto x = targets.front().ekf_x();
+      dbg_vx = x[1];
+      dbg_vy = x[3];
+    }
 
     if (!targets.empty())
       target_queue.push(targets.front());
@@ -280,17 +326,24 @@ int main(int argc, char * argv[])
           tools::logger()->info("[dual_camera] 16mm lost -> 6mm wide patrol");
         }
       } else {
-        // 广角已锁定目标且目标已进入 16mm 长焦视场内，平滑切到 16mm 精瞄
+        // 仅在远距(>=tele_min_dist)、居中且 16mm 实测能看到装甲板时才切换，避免近距乒乓盲丢和外参跳变
         if (!armors.empty() && !targets.empty() && tele_online_flag.load() && now >= retry_at) {
           const auto & a = armors.front();
+          const auto x = targets.front().ekf_x();
+          const double target_dist = std::hypot(x[0], x[2]);
           const double dx = std::abs(a.center.x - img.cols * 0.5);
           const double dy = std::abs(a.center.y - img.rows * 0.5);
-          if (dx <= tele_margin_x && dy <= tele_margin_y) {
-            use_tele = true;
-            tele_misses = 0;
-            tools::logger()->info(
-              "[dual_camera] 6mm -> 16mm tele handoff (center offset dx={:.0f}, dy={:.0f} px)",
-              dx, dy);
+          if (target_dist >= tele_min_dist && dx <= tele_margin_x && dy <= tele_margin_y) {
+            auto tele_probe = yolo.detect(cam_imgs[1]);
+            if (!tele_probe.empty()) {
+              use_tele = true;
+              tele_misses = 0;
+              tools::logger()->info(
+                "[dual_camera] 6mm -> 16mm tele handoff (dist={:.2f}m, dx={:.0f}, dy={:.0f} px)",
+                target_dist, dx, dy);
+            } else {
+              retry_at = now + retry_delay;
+            }
           }
         }
       }
@@ -298,28 +351,75 @@ int main(int argc, char * argv[])
     }
 
     if (has_display) {
-      cv::Mat vis = img.clone();
+      auto draw_crosshair = [](cv::Mat & m) {
+        int cx = m.cols / 2;
+        int cy = m.rows / 2;
+        cv::line(m, {cx - 24, cy}, {cx + 24, cy}, {180, 180, 180}, 1);
+        cv::line(m, {cx, cy - 24}, {cx, cy + 24}, {180, 180, 180}, 1);
+      };
+
+      cv::Mat active_vis = img.clone();
       if (!targets.empty()) {
         auto target = targets.front();
         std::vector<Eigen::Vector4d> armor_xyza_list = target.armor_xyza_list();
         for (const Eigen::Vector4d & xyza : armor_xyza_list) {
           auto image_points =
             solver.reproject_armor(xyza.head(3), xyza[3], target.armor_type, target.name);
-          tools::draw_points(vis, image_points, {0, 255, 0});
+          tools::draw_points(active_vis, image_points, {0, 255, 0});
         }
 
         Eigen::Vector4d aim_xyza = planner.debug_xyza;
         auto image_points =
           solver.reproject_armor(aim_xyza.head(3), aim_xyza[3], target.armor_type, target.name);
-        tools::draw_points(vis, image_points, {0, 0, 255});
+        tools::draw_points(active_vis, image_points, {0, 0, 255});
       }
+
+      cv::Mat out_vis;
       if (dual_camera) {
+        const cv::Size panel_size(720, 540);
+        const bool wide_active = !use_tele;
+
+        cv::Mat left_raw = wide_active
+                             ? active_vis
+                             : (!cam_imgs[0].empty() ? cam_imgs[0].clone()
+                                                     : cv::Mat::zeros(1080, 1440, CV_8UC3));
+        cv::Mat right_raw = !wide_active
+                              ? active_vis
+                              : (!cam_imgs[1].empty() ? cam_imgs[1].clone()
+                                                      : cv::Mat::zeros(1080, 1440, CV_8UC3));
+
+        draw_crosshair(left_raw);
+        draw_crosshair(right_raw);
+
+        const bool wide_ok = wide_online_flag.load();
+        const bool tele_ok = tele_online_flag.load();
         tools::draw_text(
-          vis, use_tele ? "16mm TELE" : "6mm WIDE", {20, 45},
-          use_tele ? cv::Scalar(0, 220, 255) : cv::Scalar(60, 255, 90), 1.0, 2);
+          left_raw,
+          !wide_ok ? "6mm WIDE [OFFLINE]"
+                   : (wide_active ? "6mm WIDE [ACTIVE]" : "6mm WIDE [STANDBY]"),
+          {20, 50}, wide_active ? cv::Scalar(60, 255, 90) : cv::Scalar(180, 180, 180), 1.2, 2);
+        tools::draw_text(
+          right_raw,
+          !tele_ok ? "16mm TELE [OFFLINE]"
+                   : (!wide_active ? "16mm TELE [ACTIVE]" : "16mm TELE [STANDBY]"),
+          {20, 50}, !wide_active ? cv::Scalar(0, 220, 255) : cv::Scalar(180, 180, 180), 1.2, 2);
+
+        if (wide_active)
+          cv::rectangle(left_raw, {4, 4}, {left_raw.cols - 5, left_raw.rows - 5}, {60, 255, 90}, 6);
+        else
+          cv::rectangle(
+            right_raw, {4, 4}, {right_raw.cols - 5, right_raw.rows - 5}, {0, 220, 255}, 6);
+
+        cv::Mat left_small, right_small;
+        cv::resize(left_raw, left_small, panel_size);
+        cv::resize(right_raw, right_small, panel_size);
+        cv::hconcat(left_small, right_small, out_vis);
+      } else {
+        cv::resize(active_vis, out_vis, {}, 0.5, 0.5);
       }
-      cv::resize(vis, vis, {}, 0.5, 0.5);
-      cv::imshow("reprojection", vis);
+
+      cv::namedWindow("reprojection", cv::WINDOW_NORMAL | cv::WINDOW_KEEPRATIO);
+      cv::imshow("reprojection", out_vis);
       auto key = cv::waitKey(1);
       if (key == 'q') break;
     }

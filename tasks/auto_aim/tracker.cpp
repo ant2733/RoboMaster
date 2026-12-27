@@ -241,7 +241,7 @@ bool Tracker::set_target(std::list<Armor> & armors, std::chrono::steady_clock::t
                      armor.name == ArmorName::five);
 
   if (is_balance) {
-    Eigen::VectorXd P0_dig{{1, 64, 1, 64, 1, 64, 0.4, 100, 1, 1, 1}};
+    Eigen::VectorXd P0_dig{{1, 16, 1, 16, 1, 16, 0.4, 64, 0.04, 0.04, 0.04}};
     target_ = Target(armor, t, 0.2, 2, P0_dig);
   }
 
@@ -256,7 +256,7 @@ bool Tracker::set_target(std::list<Armor> & armors, std::chrono::steady_clock::t
   }
 
   else {
-    Eigen::VectorXd P0_dig{{1, 64, 1, 64, 1, 64, 0.4, 100, 1, 1, 1}};
+    Eigen::VectorXd P0_dig{{1, 16, 1, 16, 1, 16, 0.4, 64, 0.04, 0.04, 0.04}};
     target_ = Target(armor, t, 0.2, 4, P0_dig);
   }
 
