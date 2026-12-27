@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1016">
+  <title>哨兵调参台 · SENTRY</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M21 11a9 9 0 1 0-2 7M21 4v7h-7"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="m9 4-6 6 6 6M3 10h11a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2ZM2 10h20"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+  <symbol id="axis" viewBox="0 0 24 24"><path d="M2 12h20m-5-5 5 5-5 5M7 7l-5 5 5 5"/></symbol>
+  <symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+  <symbol id="bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="write" viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3ZM8 3v6h8V3M8 21v-8h8v8"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-7 14 0M8 16q4-4 8 0M12 20h.01"/></symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <div class="brand"><img src="/icon.svg" width="32" height="32" alt=""><strong>SENTRY</strong><span>哨兵调参台</span></div>
+  <div class="network"><svg><use href="#wifi"/></svg><span id="network">局域网</span></div>
+</div></header>
+<main class="wrap">
+  <p id="loading" role="status">正在读取上位机配置…</p>
+  <div id="dashboard" hidden>
+    <div class="title">
+      <div><h1>云台偏移调节</h1><div class="file"><svg><use href="#folder"/></svg><span id="path">configs/sentry.yaml</span></div></div>
+      <button id="refreshBtn" class="icon" aria-label="刷新状态" title="刷新状态"><svg><use href="#refresh"/></svg></button>
+    </div>
+    <div class="layout">
+      <section class="card tuning">
+        <div class="cardHead"><h2><svg><use href="#sliders"/></svg>偏移角度</h2>
+          <div class="steps"><span>步长</span><div role="group" aria-label="微调步长">
+            <button data-step="0.1" aria-pressed="true">0.1°</button><button data-step="0.01" aria-pressed="false">0.01°</button>
+          </div></div>
+        </div>
+        <div id="axes"></div>
+        <div class="actions">
+          <p id="summary"></p>
+          <div class="buttons">
+            <button id="reset"><svg><use href="#undo"/></svg>撤销编辑</button>
+            <button id="save" class="primary" disabled><svg><use href="#refresh"/></svg><span>保存并重启</span></button>
+          </div>
+        </div>
+      </section>
+      <aside>
+        <section class="card status">
+          <div class="cardHead"><h2><svg><use href="#chip"/></svg>程序状态</h2><span id="process" class="badge"></span></div>
+          <div class="details"><code>auto_aim_debug_mpc</code><span id="pid"></span></div>
+          <p id="reason"></p>
+          <div id="result" hidden aria-live="polite"></div>
+        </section>
+        <section class="card presets">
+          <div class="cardHead"><h2><svg><use href="#layers"/></svg>我的预设 <span id="count"></span></h2>
+            <button id="create"><svg><use href="#plus"/></svg>存为预设</button>
+          </div>
+          <div id="empty"><svg><use href="#layers"/></svg><strong>还没有预设</strong><p>保存当前两轴数值，方便下次载入</p></div>
+          <div id="presets"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+<template id="axisTemplate">
+  <section class="axis">
+    <div class="axisHead">
+      <h3><svg><use href="#axis"/></svg><label></label><small></small></h3>
+      <div class="current">磁盘值 <b></b></div>
+    </div>
+    <div class="control">
+      <button data-op="minus" class="adjust"><svg><use href="#minus"/></svg></button>
+      <div class="value">
+        <input inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="40" placeholder="—">
+        <span>°</span><button class="sign" data-op="sign">±</button>
+      </div>
+      <button data-op="plus" class="adjust"><svg><use href="#plus"/></svg></button>
+    </div>
+    <div class="scale" aria-hidden="true"><div class="ticks"></div><div class="labels"></div></div>
+    <p class="error" role="alert"></p>
+  </section>
+</template>
+<template id="presetTemplate">
+  <article>
+    <div class="presetHead"><strong></strong><span>与文件一致</span></div>
+    <div class="pair"><span>Yaw <b></b></span><span>Pitch <b></b></span></div>
+    <div class="options">
+      <button data-op="load">载入</button>
+      <button data-op="update" title="用表单值覆盖此预设"><svg><use href="#write"/></svg>覆盖</button>
+      <button data-op="delete" class="icon" title="删除预设" aria-label="删除预设"><svg><use href="#bin"/></svg></button>
+    </div>
+  </article>
+</template>
+<dialog id="dialog">
+  <form id="dialogForm">
+    <h2 id="dialogTitle"></h2>
+    <p id="question"></p>
+    <input id="name" aria-label="预设名称" placeholder="预设名称，如「基准」" maxlength="32" autocomplete="off">
+    <p id="dialogError" class="error" role="alert"></p>
+    <div class="buttons"><button type="button" id="cancel">取消</button><button id="confirm" class="primary">确认</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>
