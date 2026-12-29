@@ -52,7 +52,7 @@ camera_left:  # 6 mm 广角（巡航 + 近距）
   camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
   distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
   R_camera2gimbal: [0.010837, -0.003382, 0.999936, -0.999030, 0.042652, 0.010972, -0.042687, -0.999084, -0.002916]
-  t_camera2gimbal: [-0.050079, -0.003037, 0.083644]
+  t_camera2gimbal: [0.057000, 0.000000, 0.083644]
 
 camera_right:  # 16 mm 长焦（远距精瞄，fx=fy≈16/0.00345=4638）
   camera_name: "hikrobot"
@@ -60,10 +60,10 @@ camera_right:  # 16 mm 长焦（远距精瞄，fx=fy≈16/0.00345=4638）
   gain: 16.9
   vid_pid: "2bdf:0001"
   serial_number: "DB3093278"
-  camera_matrix: [5377.459347, 0, 719.5, 0, 5373.004218, 539.5, 0, 0, 1]
+  camera_matrix: [4845.853940, 0, 719.5, 0, 4841.839236, 539.5, 0, 0, 1]
   distort_coeffs: [0.045245, 1.285889, 0, 0, 0]
-  R_camera2gimbal: [-0.002481, 0.013853, 0.999901, -0.999421, -0.033976, -0.002009, 0.033945, -0.999327, 0.013929]
-  t_camera2gimbal: [0.097261, -0.024831, 0.068536]
+  R_camera2gimbal: [-0.001911, -0.021100, 0.999776, -0.999420, -0.033963, -0.002627, 0.034011, -0.999200, -0.021023]
+  t_camera2gimbal: [0.180000, 0.000000, 0.068536]
 
 #####-----默认单相机兼容参数（供单目工具/标定程序使用）-----#####
 camera_name: "hikrobot"
@@ -102,8 +102,8 @@ max_temp_lost_count: 10
 outpost_max_temp_lost_count: 75
 
 #####-----aimer参数-----#####
-yaw_offset: -0.8 # degree -2.5
-pitch_offset: -1  # degree 2
+yaw_offset: 0.8 # degree -2.5
+pitch_offset: 2.8  # degree 2
 comming_angle: 60 # degree
 leaving_angle: 20 # degree
 left_yaw_offset: -1
@@ -127,7 +127,7 @@ R_pitch: [1]
 first_tolerance: 5 # 近距离射击容差，degree
 second_tolerance: 2 # 远距离射击容差，degree
 judge_distance: 3 #距离判断阈值
-auto_fire: true
+auto_fire: false
 
 #####-----decider参数-----#####
 mode: 1
@@ -139,7 +139,7 @@ R_gimbal2imubody: [-1, 0, 0, 0, -1, 0, 0, 0, 1]
 camera_matrix: [1830.637182, 0, 673.511476, 0, 1837.207839, 543.162825, 0, 0, 1]
 distort_coeffs: [-0.027872, 0.094364, -0.002532, -0.004877, 0]
 R_camera2gimbal: [0.010837, -0.003382, 0.999936, -0.999030, 0.042652, 0.010972, -0.042687, -0.999084, -0.002916]
-t_camera2gimbal: [-0.050079, -0.003037, 0.083644]
+t_camera2gimbal: [0.057000, 0.000000, 0.083644]
 
 #####-----buff_detector参数（供 standard_mpc 完整启动兼容）-----#####
 model: "assets/yolo11_buff_int8.xml"

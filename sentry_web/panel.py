@@ -10,16 +10,19 @@ import threading
 import time
 from contextlib import contextmanager
 
-from offsets import AXES, REQUIRED, Config, Problem, validate
+from offsets import AUTO_FIRE, AXES, REQUIRED, Config, Problem, validate
 from target import Target
 
 logger = logging.getLogger(__name__)
 
 
-def fields(data, *keys):
+def fields(data, *keys, optional=()):
+    required = set(keys)
+    allowed = required | set(optional)
     if (
         type(data) is not dict
-        or set(data) != set(keys)
+        or not required.issubset(data)
+        or not set(data).issubset(allowed)
         or any(not isinstance(v, str) for v in data.values())
     ):
         raise Problem("请求字段或格式不正确。")
@@ -78,7 +81,7 @@ class Panel:
                 values = validate(data, self.limits)
                 db.execute(
                     "INSERT OR REPLACE INTO presets VALUES (?,?,?,?)",
-                    (name, *values.values(), time.time_ns()),
+                    (name, values["yaw_offset"], values["pitch_offset"], time.time_ns()),
                 )
         return {"ok": True}
 
@@ -139,7 +142,7 @@ class Panel:
         return state
 
     def submit(self, data):
-        fields(data, *AXES, "id", "revision", "instance")
+        fields(data, *AXES, "id", "revision", "instance", optional=(AUTO_FIRE,))
         job = data["id"]
         if not re.fullmatch("[0-9a-f]{32}", job):
             raise Problem("请求编号格式错误。")
@@ -163,7 +166,7 @@ class Panel:
                 self.ready(doc, identity)
                 new = doc.replace(values)
                 if new.raw == doc.raw:
-                    raise Problem("数值没有变化。")
+                    raise Problem("配置没有变化。")
                 db.execute(
                     "INSERT INTO jobs VALUES (?,?,?,?,?,?)",
                     (job, fingerprint, "准备备份", "", "running", int(time.time())),

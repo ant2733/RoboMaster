@@ -87,6 +87,32 @@ class ConfigTests(unittest.TestCase):
             validate({**PAIR, "yaw_offset": "-10.01"}, LIMITS)
         self.assertEqual(validate(PAIR, LIMITS), PAIR)
 
+    def test_auto_fire_parse_and_replace(self):
+        raw = INITIAL + b"auto_fire: true # shooter\r\n"
+        doc = Document.parse(raw)
+        self.assertEqual(doc.values["auto_fire"], "true")
+        # Toggle auto_fire only, keeping offsets identical
+        only_fire = doc.replace({"yaw_offset": "-0.8", "pitch_offset": "-1", "auto_fire": "false"})
+        self.assertEqual(only_fire.raw, INITIAL + b"auto_fire: false # shooter\r\n")
+        # Change both yaw_offset and auto_fire in one replace
+        both = doc.replace({**PAIR, "auto_fire": "false"})
+        self.assertEqual(
+            both.raw,
+            INITIAL.replace(b"-0.8", b"-0.7") + b"auto_fire: false # shooter\r\n",
+        )
+        # Reject invalid/quoted/duplicate auto_fire
+        for bad in [
+            INITIAL + b"auto_fire: 'true'\n",
+            INITIAL + b"auto_fire: yes\n",
+            INITIAL + b"auto_fire: 1\n",
+            raw + b"auto_fire: false\n",
+        ]:
+            with self.assertRaises(Problem):
+                Document.parse(bad)
+        # Missing auto_fire in YAML cannot be toggled
+        with self.assertRaises(Problem):
+            Document.parse(INITIAL).replace({**PAIR, "auto_fire": "false"})
+
 
 class PanelTests(unittest.TestCase):
     def setUp(self):
@@ -224,6 +250,38 @@ class PanelTests(unittest.TestCase):
             finally:
                 server.shutdown()
 
+
+    def test_auto_fire_save_and_toggle(self):
+        raw = INITIAL + b"auto_fire: true # shooter\r\n"
+        self.file.write_bytes(raw)
+        state = self.panel.state()
+        self.assertEqual(state["disk"]["auto_fire"], "true")
+        # Invalid auto_fire value rejected
+        with self.assertRaises(Problem):
+            self.panel.submit(
+                {
+                    "yaw_offset": "-0.8",
+                    "pitch_offset": "-1",
+                    "auto_fire": "yes",
+                    "id": "c" * 32,
+                    "instance": state["instance"],
+                    "revision": state["revision"],
+                }
+            )
+        # Toggle only auto_fire -> succeeds
+        self.panel.submit(
+            {
+                "yaw_offset": "-0.8",
+                "pitch_offset": "-1",
+                "auto_fire": "false",
+                "id": "d" * 32,
+                "instance": state["instance"],
+                "revision": state["revision"],
+            }
+        )
+        self.panel.shutdown()
+        self.assertEqual(self.panel.latest()["status"], "ok")
+        self.assertEqual(self.file.read_bytes(), INITIAL + b"auto_fire: false # shooter\r\n")
 
 if __name__ == "__main__":
     unittest.main()

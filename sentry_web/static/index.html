@@ -23,6 +23,7 @@
   <symbol id="write" viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3ZM8 3v6h8V3M8 21v-8h8v8"/></symbol>
   <symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8q10-9 20 0M5 12q7-7 14 0M8 16q4-4 8 0M12 20h.01"/></symbol>
   <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
 </svg>
 <header><div class="wrap bar">
   <div class="brand"><img src="/icon.svg" width="32" height="32" alt=""><strong>SENTRY</strong><span>哨兵调参台</span></div>
@@ -43,6 +44,19 @@
           </div></div>
         </div>
         <div id="axes"></div>
+        <section id="fireSection" class="fire" hidden>
+          <div class="fireHead">
+            <h3><svg><use href="#target"/></svg><span>自动开火</span><small>auto_fire</small></h3>
+            <div class="current">磁盘值 <b id="fireDisk">—</b></div>
+          </div>
+          <div class="fireRow">
+            <p class="fireHint">切换后需点击「保存并重启」生效</p>
+            <div class="fireToggle" role="group" aria-label="自动开火开关">
+              <button type="button" data-fire="false" aria-pressed="false">关闭</button>
+              <button type="button" data-fire="true" aria-pressed="false">开启</button>
+            </div>
+          </div>
+        </section>
         <div class="actions">
           <p id="summary"></p>
           <div class="buttons">

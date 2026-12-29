@@ -3,10 +3,13 @@ const $ = selector => document.querySelector(selector);
 const axes = {yaw_offset: "Yaw", pitch_offset: "Pitch"};
 const keys = Object.keys(axes);
 const controls = {};
-let state, step = "0.1", dirty = false, conflict = false, pending = false;
+let state, step = "0.1", fireVal = null, dirty = false, conflict = false, pending = false;
 let online = true, timer, toastTimer, jobId, loading, presetKey, modalAction;
 const running = () => pending || state?.job?.status === "running";
-const values = () => Object.fromEntries(keys.map(k => [k, controls[k].input.value.trim()]));
+const hasFire = () => state?.disk?.auto_fire === "true" || state?.disk?.auto_fire === "false";
+const fireLabel = v => v === "true" ? "开启" : v === "false" ? "关闭" : "—";
+const axisValues = () => Object.fromEntries(keys.map(k => [k, controls[k].input.value.trim()]));
+const values = () => hasFire() && fireVal !== null ? {...axisValues(), auto_fire: fireVal} : axisValues();
 const jobKey = "sentry.currentJob";
 try { jobId = sessionStorage.getItem(jobKey); } catch {}
 function rememberJob(id) {
@@ -104,18 +107,22 @@ function buildAxes() {
   }
 }
 
-function fill(data) {
+function fill(data, includeFire = true) {
   for (const k of keys) controls[k].input.value = data?.[k] || "";
+  if (includeFire) {
+    fireVal = data?.auto_fire === "true" || data?.auto_fire === "false" ? data.auto_fire : null;
+  }
 }
 function edit() {
-  const v = values();
-  dirty = keys.some(k => !state.disk || !same(v[k], state.disk[k]));
+  const v = axisValues();
+  const fireChanged = hasFire() && fireVal !== null && fireVal !== state.disk.auto_fire;
+  dirty = keys.some(k => !state.disk || !same(v[k], state.disk[k])) || fireChanged;
   if (!dirty) conflict = false;
   renderForm();
 }
 function renderForm() {
   if (!state) return;
-  const busy = running(), v = values(), changes = [];
+  const busy = running(), v = axisValues(), changes = [];
   let invalid = false;
   for (const k of keys) {
     const {el, input} = controls[k], disk = state.disk?.[k], current = v[k];
@@ -134,6 +141,22 @@ function renderForm() {
     });
     if (changed) changes.push(axes[k] + " " + disk + "° → " + current + "°");
   }
+  const fireSec = $("#fireSection");
+  fireSec.hidden = !hasFire();
+  if (hasFire()) {
+    if (fireVal === null) fireVal = state.disk.auto_fire;
+    const diskFire = state.disk.auto_fire;
+    const fireChanged = fireVal !== diskFire;
+    fireSec.classList.toggle("changed", fireChanged);
+    fireSec.classList.toggle("armed", fireVal === "true");
+    $("#fireDisk").textContent = fireLabel(diskFire);
+    $("#fireDisk").dataset.state = diskFire;
+    for (const btn of fireSec.querySelectorAll("[data-fire]")) {
+      btn.disabled = busy;
+      btn.setAttribute("aria-pressed", String(btn.dataset.fire === fireVal));
+    }
+    if (fireChanged) changes.push("自动开火 " + fireLabel(diskFire) + " → " + fireLabel(fireVal));
+  }
   $("#reset").disabled = busy || (!dirty && !conflict);
   $("#create").disabled = busy || invalid || !online;
   $("#save").disabled = busy || !online || !state.disk || !!state.reason || invalid || !changes.length;
@@ -144,7 +167,7 @@ function renderForm() {
   summary.textContent = !online ? "连接已断开，等待重新连接" : busy ? "正在切换，请等待操作完成" :
     invalid && dirty ? "请检查两轴输入" : conflict ? "配置或进程已变化，请核对最新磁盘值" :
     changes.length ? changes.join("　") + (state.reason ? " · 暂无法重启" : "") :
-    state.reason ? "暂无法重启，请检查程序状态" : "当前数值与磁盘一致";
+    state.reason ? "暂无法重启，请检查程序状态" : "当前配置与磁盘一致";
   for (const btn of document.querySelectorAll("#presets button")) {
     btn.disabled = busy || (btn.dataset.op === "update" && invalid) ||
       (!online && btn.dataset.op !== "load");
@@ -165,7 +188,7 @@ function drawPresets() {
     row.querySelector(".presetHead span").hidden = !state.disk || !keys.every(k => same(p[k], state.disk[k]));
     row.querySelectorAll("b").forEach((b, i) => b.textContent = p[keys[i]] + "°");
     row.querySelector('[data-op="load"]').onclick = () => {
-      fill(p);
+      fill(p, false);
       edit();
       toast("已载入「" + p.name + "」，尚未写入配置");
       window.scrollTo({top: 0});
@@ -191,7 +214,7 @@ function showDialog(title, message, action, nameField = false, danger = false) {
   (nameField ? $("#name") : $("#cancel")).focus();
 }
 function presetDialog(op, p) {
-  const data = op === "delete" ? {} : values();
+  const data = op === "delete" ? {} : axisValues();
   const title = {create: "存为预设", update: "覆盖预设", delete: "删除预设"}[op];
   const question = (p ? "「" + p.name + "」\n" : "") +
     (op === "delete" ? "删除后无法恢复，磁盘配置不受影响。" :
@@ -309,8 +332,9 @@ $("#refreshBtn").onclick = async () => {
 $("#save").onclick = () => {
   if (!conflict) return save();
   const revision = state.revision, instance = state.instance, v = values();
-  const preview = keys.map(k => axes[k] + " " + state.disk[k] + "° → " + v[k] + "°").join("\n");
-  showDialog("以当前草稿保存并重启？", preview, async () => {
+  const lines = keys.map(k => axes[k] + " " + state.disk[k] + "° → " + v[k] + "°");
+  if (hasFire()) lines.push("自动开火 " + fireLabel(state.disk.auto_fire) + " → " + fireLabel(v.auto_fire));
+  showDialog("以当前草稿保存并重启？", lines.join("\n"), async () => {
     if (revision !== state.revision || instance !== state.instance) throw new Error("状态再次变化，请重新核对。");
     await save();
   });
@@ -321,6 +345,10 @@ for (const btn of document.querySelectorAll("[data-step]")) btn.onclick = () => 
   step = btn.dataset.step;
   for (const el of document.querySelectorAll("[data-step]")) el.setAttribute("aria-pressed", String(el === btn));
   renderForm();
+};
+for (const btn of document.querySelectorAll("[data-fire]")) btn.onclick = () => {
+  fireVal = btn.dataset.fire;
+  edit();
 };
 buildAxes();
 refresh();
