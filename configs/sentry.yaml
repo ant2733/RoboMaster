@@ -10,7 +10,7 @@ yolov8_model_path: assets/yolov8.xml
 yolov5_model_path: assets/yolov5.xml
 # 本机当前已验证 CPU 推理稳定（~12ms/帧，80FPS）；如后续装 Intel OpenCL 驱动可改 GPU
 device: CPU
-min_confidence: 0.55
+min_confidence: 0.45
 use_traditional: true
 
 #####-----ROI-----#####
@@ -36,7 +36,7 @@ usb_gain: 10 #0-96
 
 #####-----双工业相机参数（6mm 广角巡航 + 16mm 长焦精瞄）-----#####
 dual_camera: true
-lost_frames: 5            # 16mm 连续漏检 5 帧立即退回 6mm 广角
+lost_frames: 15           # 16mm 连续漏检 15 帧退回 6mm 广角
 camera_timeout_ms: 500    # 单路相机断帧超时判定
 retry_delay_ms: 1500      # 退回广角后再次尝试切 16mm 的冷却时间
 tele_min_distance: 3.0    # 仅在目标距离 >= 3.0m 时尝试切 16mm 长焦（近距保持 6mm 防止视野过窄与未标定跳变）
@@ -82,7 +82,7 @@ min_armor_ratio: 1
 max_armor_ratio: 5
 max_side_ratio: 1.5
 max_rectangular_error: 25 # degree
-min_confidence: 0.55
+min_confidence: 0.45
 
 #####-----cboard参数（旧版 CAN，保留兼容）-----#####
 quaternion_canid: 0x01
